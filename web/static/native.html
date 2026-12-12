@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f0f3f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#10161b" media="(prefers-color-scheme: dark)">
+  <title>EtaZero · 原生工作台</title>
+  <link rel="icon" href="data:,">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/native.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="9" fill="var(--action)"/>
+      <path d="M10 4v24M22 4v24M4 10h24M4 22h24" stroke="white" opacity=".38"/>
+      <circle cx="10" cy="10" r="5.2" fill="white"/>
+      <circle cx="22" cy="22" r="4.6" stroke="white" stroke-width="1.8" fill="var(--action)"/>
+    </svg>
+    EtaZero <span id="version"></span>
+  </div>
+  <div class="session"><b id="rule-badge"></b><span id="session-info"></span><span id="session-mode"></span></div>
+  <div class="utilities">
+    <span id="state-version"><i id="connection-dot" class="dot"></i><span id="connection" role="status">连接中</span></span>
+    <button id="focus-mode" title="专注模式 (F)" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg><span>专注</span></button>
+    <button id="shortcuts" title="快捷键 (?)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8"/></svg>快捷键</button>
+    <select id="theme" aria-label="配色主题" title="配色主题">
+      <option value="system">跟随系统</option>
+      <option value="light">浅色</option>
+      <option value="dark">深色</option>
+    </select>
+  </div>
+</header>
+<div id="alert" class="error" hidden>
+  <span id="error" role="alert"></span>
+  <button id="dismiss" aria-label="关闭提示"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+</div>
+<main class="workspace native-workspace">
+  <aside class="setup panel" aria-label="模型与会话配置">
+    <div class="panel-heading">
+      <h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h3m4 0h9 M9 4v4h4V4zM13 10v4h4v-4zM7 16v4h4v-4z"/></svg>对局设置</h2>
+      <button id="refresh-models" type="button" title="重新扫描已发布模型，保留当前对局"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>刷新模型</button>
+    </div>
+    <details class="setup-details" id="setup-details" open>
+      <summary class="setup-toggle">会话配置<span>展开 / 收起</span></summary>
+      <div class="setup-content">
+        <form id="settings">
+          <div class="setup-section">
+            <label class="field">运行目录<select id="run" required></select></label>
+            <label class="field">模型权重<select id="model" required></select></label>
+            <div id="model-meta" class="model-meta" hidden></div>
+            <p id="model-summary" class="setup-hint warning-hint" hidden></p>
+          </div>
+
+          <div class="setup-section">
+            <label class="field">棋规<select id="rules"></select></label>
+            <label class="field board-size-field">
+              <span class="size-heading">棋盘大小<output id="board-size-value"></output></span>
+              <input id="board-size-range" type="range" min="0" max="0" step="1" aria-label="棋盘大小" hidden>
+              <input id="board-size" type="text" placeholder="边长或宽 × 高" aria-label="棋盘大小" hidden>
+            </label>
+            <p id="board-size-note" class="setup-hint"></p>
+          </div>
+
+          <div class="setup-section">
+            <div class="compact-row">
+              <label class="field">对局模式
+                <select id="mode">
+                  <option value="play">人机对弈</option>
+                  <option value="manual">手动双方</option>
+                </select>
+              </label>
+              <label class="field" id="human-field">我的执子
+                <select id="human">
+                  <option value="B">先手</option>
+                  <option value="W">后手</option>
+                </select>
+              </label>
+            </div>
+            <div id="play-settings">
+              <div class="compact-row">
+                <label class="field">每手预算
+                  <select id="budget-type">
+                    <option value="visits">新增访问</option>
+                    <option value="total">总访问</option>
+                    <option value="time">思考时间</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span id="budget-label">访问次数</span>
+                  <input id="budget" type="number" min="1" step="1" value="500" required>
+                </label>
+              </div>
+              <div id="budget-presets" class="budget-presets" role="group" aria-label="快速预算预设"></div>
+              <label class="check ponder-option">
+                <input id="ponder" type="checkbox">
+                <span>我方回合允许 AI 后台思考</span>
+              </label>
+              <p id="ponder-note" class="setup-hint" hidden>Gumbel 不跨手复用搜索树；MuZero 不跨真实落子复用 latent 树。</p>
+            </div>
+          </div>
+
+          <div class="setup-actions">
+            <button id="new-game" type="button" class="primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新开一局</button>
+            <button id="balanced-opening" type="button">平衡开局</button>
+          </div>
+          <p id="opening-hint" class="setup-hint">使用当前设置创建新局或生成平衡开局。</p>
+        </form>
+
+        <details class="inspector" id="import-panel">
+          <summary>导入局面<span>SGF / FEN</span></summary>
+          <div class="import-body">
+            <div class="import-file-row">
+              <button type="button" id="pick-file">选择 SGF 文件</button>
+              <input id="import-sgf-file" type="file" accept=".sgf,text/plain" hidden>
+              <span id="import-file-name" class="muted">或直接粘贴 SGF</span>
+            </div>
+            <label class="field">SGF 棋谱
+              <textarea id="import-sgf" rows="3" placeholder="(;GM[1]SZ[9]...)" spellcheck="false"></textarea>
+            </label>
+            <div class="compact-row">
+              <label class="field">载入手数（可选）
+                <input id="import-sgf-turn" type="number" min="0" step="1" placeholder="全部">
+              </label>
+              <label class="field" id="import-komi-field" hidden>围棋贴目（可选）
+                <input id="import-komi" type="number" step="0.5" placeholder="默认">
+              </label>
+            </div>
+            <label class="field" id="import-fen-field" hidden>象棋 FEN（留空不覆写）
+              <input id="import-fen" type="text" placeholder="rnbakabnr/9/1c5c1/..." spellcheck="false">
+            </label>
+            <div class="compact-row">
+              <button id="import-clear" type="button">清空输入</button>
+              <button id="import-apply" type="button" class="primary">导入并开始</button>
+            </div>
+          </div>
+        </details>
+
+        <p id="catalog-errors" class="muted"></p>
+      </div>
+    </details>
+  </aside>
+
+  <section class="position" aria-label="棋盘与回看">
+    <div class="playbar">
+      <div id="status-bar">
+        <span id="status-dot" class="dot" aria-hidden="true"></span>
+        <span id="turn-stone" class="tiny-stone" aria-hidden="true" hidden></span>
+        <span id="status" role="status" aria-live="polite">连接中</span>
+      </div>
+      <div class="actions">
+        <button id="analyze" class="primary" disabled aria-pressed="false" title="开启或暂停持续分析 (A)">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18M5 15l5-6 4 3 6-8M15 4h5v5"/></svg><span id="analyze-label">开启分析</span><kbd>A</kbd>
+        </button>
+        <button id="step" disabled title="当前方由 AI 落一手 (S)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l11 7-11 7zM19 5v14"/></svg>AI 单步 <kbd>S</kbd></button>
+        <button id="pass" hidden title="围棋停一手">停一手</button>
+        <button id="undo" disabled title="撤回落子 (U)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l-6 6 6 6M4 11h11a6 6 0 0 1 6 6v2"/></svg>悔棋 <kbd>U</kbd></button>
+        <button id="stop" hidden title="停止当前搜索或生成 (Esc)">
+          <span id="stop-label">停止搜索</span><kbd>Esc</kbd>
+        </button>
+        <button id="retry" hidden title="重新触发 AI 落子">重试 AI</button>
+      </div>
+      <div id="view-banner" class="view-banner" hidden>
+        <button id="branch" hidden>从此处继续</button>
+      </div>
+    </div>
+    <div class="board-surround">
+      <div id="board" class="board" role="group" aria-label="棋盘">
+        <div class="board-empty">
+          <strong id="empty-title">正在连接工作台</strong>
+          <p id="empty-hint"></p>
+          <button id="empty-refresh" hidden>刷新模型</button>
+        </div>
+      </div>
+    </div>
+    <div class="board-tools panel">
+      <div class="replay-toolbar">
+        <button id="first" title="初始局面 (Home)" aria-label="初始局面"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12m11-12-6 6 6 6"/></svg></button>
+        <button id="prev" title="上一手 (←)" aria-label="上一手"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <span id="move-count"></span>
+        <span id="preview-label" hidden></span>
+        <input id="timeline" aria-label="回看手数" type="range" min="0" max="0" value="0">
+        <button id="next" title="下一手 (→)" aria-label="下一手"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button id="live" title="返回当前局面 (End)">当前</button>
+      </div>
+      <div class="board-controls">
+        <div class="board-footer">
+          <label class="check"><input id="numbers" type="checkbox" checked>手数</label>
+          <label class="overlay-label">叠加
+            <select id="overlay">
+              <option value="candidates">候选得分</option>
+              <option value="prior">候选先验</option>
+              <option value="visits">候选访问</option>
+              <option value="none">无</option>
+            </select>
+          </label>
+          <div id="candidate-controls" class="candidate-controls">
+            <label title="棋盘最多显示的候选点数">Top <input id="candidate-top" type="number" min="1" value="10"></label>
+            <label title="最低访问占比过滤">访问 ≥ <input id="candidate-min" type="number" min="0" max="100" value="1" step="0.1">%</label>
+          </div>
+          <span id="board-coordinate" class="mono" title="当前悬停坐标">—</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="sidebar">
+    <aside class="analysis panel" aria-label="搜索分析">
+      <div class="panel-heading">
+        <h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18M5 15l5-6 4 3 6-8M15 4h5v5"/></svg>搜索分析</h2>
+        <span id="analysis-status" class="status-pill">待分析</span>
+      </div>
+      <div id="analysis-empty">
+        <svg viewBox="0 0 200 96" aria-hidden="true" fill="none">
+          <defs><radialGradient id="fade"><stop stop-color="currentColor" stop-opacity=".48"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient></defs>
+          <path d="M0 12h200M0 30h200M0 48h200M0 66h200M0 84h200M28 0v96M46 0v96M64 0v96M82 0v96M100 0v96M118 0v96M136 0v96M154 0v96M172 0v96" stroke="url(#fade)"/>
+          <g stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M46 66l36-36 18 18 36-36" stroke-linejoin="round"/>
+            <circle cx="82" cy="30" r="5" fill="var(--surface)"/>
+            <circle cx="100" cy="48" r="5" fill="var(--surface)"/>
+            <circle cx="136" cy="12" r="4" fill="currentColor"/>
+          </g>
+          <circle cx="118" cy="66" r="8" fill="var(--text)"/>
+          <circle cx="64" cy="30" r="7" fill="var(--surface)" stroke="var(--muted)"/>
+        </svg>
+        <strong id="analysis-invite">尚未开始分析</strong>
+        <p id="analysis-tip" class="muted">开启分析后可查看得分率、候选着法和主变化。</p>
+        <button id="start-analysis">开启分析 <kbd>A</kbd></button>
+      </div>
+
+      <div id="analysis-data" hidden>
+        <div class="analysis-context">
+          <span id="analysis-context"></span>
+          <button id="show-analysis" title="跳转到本次分析对应的棋盘手数">定位局面</button>
+        </div>
+
+        <div class="metrics">
+          <div><small>根访问</small><strong id="completed"></strong></div>
+          <div><small>得分率</small><strong id="winrate"></strong></div>
+          <div><small>W−L</small><strong id="value"></strong></div>
+        </div>
+
+        <div class="wdl-card">
+          <div class="wdl-bar" aria-hidden="true">
+            <i id="wdl-win"></i><i id="wdl-draw"></i><i id="wdl-loss"></i><i id="wdl-no-result"></i>
+          </div>
+          <p id="wdl" class="mono metric-note"></p>
+          <p id="network-wdl" class="mono metric-note muted"></p>
+          <p id="perspective" class="metric-note perspective-note"></p>
+        </div>
+
+        <div class="table-toolbar native-table-toolbar">
+          <label class="inline-sort">
+            <span class="sr-only">候选排序</span>
+            <select id="sort" aria-label="候选排序">
+              <option value="order">原生顺序</option>
+              <option value="visits">按访问</option>
+              <option value="prior">按先验</option>
+              <option value="winrate">按得分率</option>
+            </select>
+          </label>
+          <label class="check"><input id="visited-only" type="checkbox">仅已访问</label>
+          <span id="candidate-count" class="muted"></span>
+          <button id="all-columns" aria-pressed="false">全部列</button>
+        </div>
+
+        <div class="table-scroll">
+          <table class="native-candidates-table">
+            <thead>
+              <tr>
+                <th><button type="button" data-sort-col="order">着法</button></th>
+                <th><button type="button" data-sort-col="winrate">得分 %</button></th>
+                <th><button type="button" data-sort-col="visits">访问</button></th>
+                <th>边访问</th>
+                <th><button type="button" data-sort-col="prior">先验 %</button></th>
+                <th>和棋 %</th>
+                <th>NR %</th>
+                <th>LCB</th>
+                <th>效用</th>
+                <th>选点值</th>
+              </tr>
+            </thead>
+            <tbody id="candidates"></tbody>
+          </table>
+        </div>
+
+        <div id="candidate-detail" class="heatmap-detail pv-card">悬停或点击候选着法，在棋盘预览主变化（PV）。</div>
+        <div id="pin-actions" hidden>
+          <button id="unpin">取消固定</button>
+          <button id="play-candidate" class="primary"></button>
+        </div>
+        <p class="muted footnote">得分率 = W + ½(D + NR)。选点值保留原生尺度；MuZero 主变化属 latent 搜索。</p>
+
+        <details class="inspector" id="policy-panel">
+          <summary>原生策略<span>POLICY</span></summary>
+          <div class="inspector-body">
+            <label class="field">策略来源
+              <select id="policy-source">
+                <option value="policy">主模型 · policy</option>
+                <option value="humanPolicy">HumanSL · humanPolicy</option>
+              </select>
+            </label>
+            <p id="policy-note" class="muted"></p>
+            <div id="policy-map" class="heat-grid"></div>
+            <div id="policy-list" class="native-policy-list"></div>
+          </div>
+        </details>
+
+        <details class="inspector" id="raw-panel">
+          <summary>原始分析 JSON<span>JSON</span></summary>
+          <div class="inspector-body">
+            <div class="raw-toolbar">
+              <span class="muted">原生搜索完整 JSON 报告</span>
+              <button id="copy-raw" type="button">复制 JSON</button>
+            </div>
+            <pre id="raw-analysis"></pre>
+          </div>
+        </details>
+      </div>
+
+      <details class="inspector" id="nn-panel">
+        <summary>原生网络诊断<span>RAW NN</span></summary>
+        <div class="inspector-body">
+          <p class="muted">按需执行一次原生推理，不进行搜索或落子。策略经原生合法性屏蔽处理。</p>
+          <div class="nn-controls">
+            <label class="field">模型
+              <select id="nn-source">
+                <option value="main">主模型</option>
+                <option value="human">次级 HumanSL</option>
+              </select>
+            </label>
+            <label class="field">对称
+              <select id="nn-symmetry"></select>
+            </label>
+            <label class="field">Optimism
+              <input id="nn-optimism" type="number" min="0" max="1" step="any" value="0" required>
+            </label>
+          </div>
+          <button id="diagnose" type="button" class="wide" disabled>读取当前局面网络输出</button>
+          <p class="muted">optimism 0 / 1 分别请求普通／乐观策略，切换后需重新读取。</p>
+          <p id="nn-empty" class="muted">尚未读取网络诊断。</p>
+          <div id="nn-data" hidden>
+            <div class="analysis-context">
+              <span id="nn-context"></span>
+              <button id="show-nn" type="button">定位局面</button>
+            </div>
+            <p id="nn-command" class="mono metric-note"></p>
+            <p id="nn-values" class="mono metric-note"></p>
+            <p class="muted">保留原生精度；— 表示原生 NAN 屏蔽。热图按最大概率线性缩放。</p>
+            <div id="nn-map" class="heat-grid"></div>
+            <div id="nn-list" class="native-policy-list"></div>
+            <details class="inspector">
+              <summary>原始网络文本<span>TEXT</span></summary>
+              <pre id="nn-text"></pre>
+            </details>
+          </div>
+        </div>
+      </details>
+    </aside>
+    <section class="record panel" aria-label="落子记录">
+      <div class="panel-heading">
+        <h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>落子记录</h2>
+        <small id="history-count"></small>
+      </div>
+      <p id="opening-info" class="muted" hidden></p>
+      <p id="view-note" hidden></p>
+      <div id="history" class="history"></div>
+      <p id="rule-note" class="muted rule-note"></p>
+    </section>
+  </div>
+</main>
+<dialog id="help-dialog" aria-labelledby="help-title">
+  <form method="dialog">
+    <div class="panel-heading">
+      <h2 id="help-title">键盘快捷键</h2>
+      <button aria-label="关闭"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+    </div>
+    <dl>
+      <dt>开启或暂停分析</dt><dd><kbd>A</kbd></dd>
+      <dt>AI 单步</dt><dd><kbd>S</kbd></dd>
+      <dt>悔棋</dt><dd><kbd>U</kbd></dd>
+      <dt>上一手 / 下一手</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
+      <dt>初始局面 / 返回当前</dt><dd><kbd>Home</kbd> <kbd>End</kbd></dd>
+      <dt>专注模式</dt><dd><kbd>F</kbd></dd>
+      <dt>停止搜索或生成 / 取消选择</dt><dd><kbd>Esc</kbd></dd>
+      <dt>快捷键帮助</dt><dd><kbd>?</kbd></dd>
+    </dl>
+  </form>
+</dialog>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <form method="dialog">
+    <h2 id="confirm-title">替换当前棋局？</h2>
+    <p id="confirm-text"></p>
+    <div class="dialog-actions">
+      <button value="cancel" autofocus>保留棋局</button>
+      <button value="confirm" id="confirm-action" class="primary">确认</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>
